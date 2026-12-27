@@ -1,0 +1,84 @@
+name: End-to-end
+
+# Starts the REAL inference server (PyTorch) and the gateway together and
+# sends real requests through both. Slower than the unit and integration
+# tests in ci.yml, so it is its own workflow.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: Gateway to real inference server
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the inference server
+        uses: actions/checkout@v4
+        with:
+          repository: Anirudh7777/mini-llm-inference-server
+          path: inference
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the inference server's dependencies (CPU PyTorch)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install fastapi uvicorn safetensors tokenizers numpy httpx
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Build the gateway
+        run: mvn -B -DskipTests package
+
+      - name: Start the inference server
+        working-directory: inference
+        run: |
+          nohup python -m miniserve.server --model random-56m --port 8000 \
+            > "$GITHUB_WORKSPACE/server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/health >/dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+
+      - name: Start the gateway
+        run: |
+          nohup java -jar target/llm-gateway-0.1.0.jar \
+            > "$GITHUB_WORKSPACE/gateway.log" 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8080/actuator/health >/dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8080/actuator/health
+
+      - name: Run the end-to-end checks
+        run: |
+          bash scripts/e2e.sh 2>&1 | tee e2e-output.txt
+          {
+            echo '### End-to-end output'
+            echo '```'
+            cat e2e-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            server.log
+            gateway.log
+            e2e-output.txt
