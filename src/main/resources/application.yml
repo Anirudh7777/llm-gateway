@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: llm-gateway
+
+server:
+  port: 8080
+
+gateway:
+  # Where the inference server (mini-llm-inference-server) is running.
+  upstream-url: ${GATEWAY_UPSTREAM_URL:http://localhost:8000}
+  # Max wait for upstream. For streams this is the max idle gap between events.
+  request-timeout: ${GATEWAY_REQUEST_TIMEOUT:60s}
+  # Reject requests asking for more tokens than this, before they reach the model.
+  max-tokens-limit: ${GATEWAY_MAX_TOKENS_LIMIT:256}
+  # API keys. Override in any real environment (see README).
+  keys:
+    - name: demo
+      key: ${GATEWAY_DEMO_KEY:demo-key-change-me}
+      requests-per-minute: ${GATEWAY_DEMO_RPM:30}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
