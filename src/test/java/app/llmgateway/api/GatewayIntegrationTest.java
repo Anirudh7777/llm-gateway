@@ -4,6 +4,7 @@ import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +77,18 @@ class GatewayIntegrationTest {
 
     @Autowired
     WebTestClient client;
+
+    /**
+     * MockWebServer remembers every request it has ever received. Clear that
+     * record first, so a test inspecting "the request the gateway forwarded"
+     * sees its own request and not one left over from an earlier test.
+     */
+    @BeforeEach
+    void forgetEarlierRequests() throws InterruptedException {
+        while (UPSTREAM.takeRequest(10, TimeUnit.MILLISECONDS) != null) {
+            // drain
+        }
+    }
 
     private static MockResponse json(String body) {
         return new MockResponse().setHeader("Content-Type", "application/json").setBody(body);
