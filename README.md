@@ -1,6 +1,7 @@
 # llm-gateway
 
 [![CI](https://github.com/Anirudh7777/llm-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/Anirudh7777/llm-gateway/actions/workflows/ci.yml)
+[![End-to-end](https://github.com/Anirudh7777/llm-gateway/actions/workflows/e2e.yml/badge.svg)](https://github.com/Anirudh7777/llm-gateway/actions/workflows/e2e.yml)
 
 A Spring Boot gateway that sits in front of an LLM inference server and adds the things a model server should not do itself: API-key authentication, per-client rate limiting, request validation, usage tracking, metrics, and honest error handling.
 
@@ -104,6 +105,12 @@ mvn verify
 - **Integration tests** run the whole gateway against a fake upstream (MockWebServer) that plays the model server. They cover: auth, forwarding with defaults, JSON and streaming relay, token counting, validation, upstream 500 to 502, a slow upstream to 504, and the 429 path with its headers.
 
 The tests need no model and no Python, so CI runs them on every push.
+
+### End-to-end
+
+A second workflow starts the **real** inference server (PyTorch, 56M-parameter random-weight model) and the gateway together on a GitHub runner, then sends real requests through both with [`scripts/e2e.sh`](scripts/e2e.sh). It checks that a missing key gets a 401, that a normal completion and a streamed one both work, and that the gateway's usage counts match. Open the latest run's summary to see the actual output.
+
+The model has random weights, so the generated text is gibberish. That is expected: the point is the plumbing, not the prose. To run the same check yourself, start both servers as above and run `bash scripts/e2e.sh`.
 
 ## Limits
 
